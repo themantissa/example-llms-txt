@@ -2,6 +2,8 @@
 
 > MongoDB is the leading modern, general-purpose document database platform, used by over 46,000 customers worldwide. It stores data as flexible BSON documents (JSON-like), supports rich querying via MongoDB Query Language (MQL), and is built for AI-ready applications at any scale. MongoDB, Inc. is headquartered in New York and trades on NASDAQ as MDB.
 
+> For a single-file version of all content on this page and all sub-files combined, see [llms-full.txt](llms-full.txt).
+
 ## About this site
 
 **mongodb.com** is the primary web presence for MongoDB, Inc. It covers:
