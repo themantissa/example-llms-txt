@@ -1,0 +1,144 @@
+# MongoDB
+
+> MongoDB is the leading modern, general-purpose document database platform, used by over 46,000 customers worldwide. It stores data as flexible BSON documents (JSON-like), supports rich querying via MongoDB Query Language (MQL), and is built for AI-ready applications at any scale. MongoDB, Inc. is headquartered in New York and trades on NASDAQ as MDB.
+
+## About this site
+
+**mongodb.com** is the primary web presence for MongoDB, Inc. It covers:
+
+- **Product documentation** (`mongodb.com/docs/`): Full technical reference for MongoDB Atlas, the MongoDB server manual, all official language drivers, Atlas CLI, Compass, VS Code extension, and the MCP Server.
+- **Developer resources** (`mongodb.com/developer/`): Tutorials, how-to guides, code examples, and community content.
+- **MongoDB Atlas** (`mongodb.com/atlas`): The fully managed multi-cloud database service running on AWS, Azure, and GCP. Includes Vector Search, full-text Search, Stream Processing, Charts, Data Federation, and App Services.
+- **MongoDB University** (`learn.mongodb.com`): Free self-paced courses and certifications.
+- **Community** (`mongodb.com/community/forums/`): Forums and user groups.
+- **Company** (`mongodb.com/company/`): About, careers, press, events.
+
+## Product family
+
+| Product | Description |
+|---|---|
+| **MongoDB Atlas** | Fully managed cloud database. Recommended for most use cases. Free tier available. |
+| **MongoDB Community Edition** | Free, open-source, self-managed. |
+| **MongoDB Enterprise Advanced** | Self-managed with enterprise security, ops tooling, and support. |
+| **Atlas Vector Search** | Semantic search on embeddings, built into Atlas. |
+| **Atlas Search** | Full-text search (Lucene-based), built into Atlas. |
+| **Atlas Stream Processing** | Real-time data processing on streams, built into Atlas. |
+| **MongoDB Compass** | GUI for exploring and querying MongoDB data. |
+| **Atlas CLI** | Command-line tool for managing Atlas clusters and local deployments. |
+| **MongoDB MCP Server** | Official MCP server connecting AI agents to MongoDB deployments. |
+| **VS Code Extension** | MongoDB integration for Visual Studio Code. |
+
+## Key concepts for agents
+
+- **Document model**: data is stored as BSON documents (JSON-like), organized into collections inside databases. There are no rigid schemas by default.
+- **MQL**: MongoDB Query Language — used for CRUD, aggregation pipelines, and vector search queries. It is NOT SQL. Documents are queried and mutated via methods like `find()`, `insertOne()`, `updateOne()`, `aggregate()`.
+- **Atlas vs self-managed**: MongoDB Atlas is the hosted cloud service (recommended for most use cases). MongoDB Community Edition and Enterprise Advanced are self-managed options. Atlas adds managed services like Vector Search, Search, Stream Processing, and Charts.
+- **Connection string format**: `mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<dbname>?retryWrites=true&w=majority`
+- **MCP Server**: MongoDB provides an official MCP (Model Context Protocol) server that lets AI agents interact with MongoDB deployments directly in natural language. See `/mcp-server.md
+
+---
+
+## Start Here
+
+- [Get Started (all languages, Atlas + local)](https://www.mongodb.com/docs/get-started/): The canonical entry point. Covers Atlas account creation, free cluster setup, connection string retrieval, and first query in your language of choice.
+- [Deploy a Free Atlas Cluster](https://www.mongodb.com/docs/atlas/tutorial/deploy-free-tier-cluster/): Free forever, no credit card required. Takes under 15 seconds to provision.
+- [Atlas Documentation Home](https://www.mongodb.com/docs/atlas/): Full Atlas reference.
+- [Server Manual](https://www.mongodb.com/docs/manual/): Core MongoDB reference for query language, data modeling, indexing, replication, and sharding.
+
+---
+
+## Drivers (by language)
+
+All official drivers follow the same CRUD and aggregation API shape. Install the driver, obtain a connection string from Atlas, and instantiate a `MongoClient`.
+
+- [All Drivers Overview](https://www.mongodb.com/docs/drivers/): Index of all official client libraries.
+- [Node.js / TypeScript](https://www.mongodb.com/docs/drivers/node/current/): `npm install mongodb`. Get started: https://www.mongodb.com/docs/drivers/node/current/get-started/
+- [Python (PyMongo)](https://www.mongodb.com/docs/drivers/pymongo/): `pip install pymongo`. Sync and async (PyMongo Async API). Get started: https://www.mongodb.com/docs/drivers/python-drivers/
+- [Python (Motor, async — deprecated)](https://www.mongodb.com/docs/drivers/motor/): Deprecated as of May 2025 in favor of PyMongo Async. Use PyMongo instead.
+- [Go](https://www.mongodb.com/docs/drivers/go/current/): `go get go.mongodb.org/mongo-driver/v2/mongo`. Get started: https://www.mongodb.com/docs/drivers/go/current/get-started/
+- [Java (Sync)](https://www.mongodb.com/docs/drivers/java/sync/current/): Maven/Gradle. Get started: https://www.mongodb.com/docs/drivers/java/sync/current/get-started/
+- [Java (Reactive Streams)](https://www.mongodb.com/docs/languages/java/reactive-streams-driver/current/): Async Java driver.
+- [C# / .NET](https://www.mongodb.com/docs/drivers/csharp/current/): `dotnet add package MongoDB.Driver`
+- [PHP](https://www.mongodb.com/docs/drivers/php-drivers/): `composer require mongodb/mongodb`
+- [Ruby](https://www.mongodb.com/docs/ruby-driver/current/): `gem install mongo`
+- [Rust](https://www.mongodb.com/docs/drivers/rust/current/): `cargo add mongodb`
+- [Kotlin](https://www.mongodb.com/docs/drivers/kotlin/coroutine/current/): Coroutine-based async driver.
+- [Scala](https://www.mongodb.com/docs/drivers/scala/): Built on the Reactive Streams driver.
+- [ODMs and ORMs](https://www.mongodb.com/docs/drivers/odm/): Mongoose (Node.js), Django MongoDB Backend (Python), MongoEngine (Python), Hibernate ORM extension (Java).
+
+---
+
+## MongoDB Query Language (MQL)
+
+- [MQL Reference](https://www.mongodb.com/docs/manual/reference/mql/): Top-level reference for query predicates, aggregation pipeline stages, and CRUD commands.
+- [CRUD Operations](https://www.mongodb.com/docs/manual/reference/mql/crud-commands/): `find`, `insertOne`, `insertMany`, `updateOne`, `updateMany`, `deleteOne`, `deleteMany`, `replaceOne`.
+- [Query Predicates](https://www.mongodb.com/docs/manual/reference/mql/query-predicates/): Comparison (`$eq`, `$gt`, `$in`), logical (`$and`, `$or`, `$not`), element, array, and text operators.
+- [Aggregation Pipeline](https://www.mongodb.com/docs/manual/core/aggregation-pipeline/): Core concept — documents flow through stages (`$match`, `$group`, `$project`, `$sort`, `$lookup`, `$unwind`, `$limit`).
+- [Aggregation Stage Reference](https://www.mongodb.com/docs/manual/reference/mql/aggregation-stages/): Full index of all pipeline stages.
+- [Aggregation Reference](https://www.mongodb.com/docs/manual/reference/aggregation/): Operators, expressions, SQL comparison guide.
+- [Indexes](https://www.mongodb.com/docs/manual/indexes/): Single-field, compound, text, geospatial, and wildcard indexes.
+
+---
+
+## AI / Vector Search
+
+See `/ai.md
+
+- [Atlas Vector Search Overview](https://www.mongodb.com/docs/atlas/atlas-vector-search/vector-search-overview/): Semantic search on vector embeddings stored in Atlas. Supports ANN and ENN. Uses the `$vectorSearch` aggregation stage.
+- [$vectorSearch Stage Reference](https://www.mongodb.com/docs/manual/reference/operator/aggregation/vectorsearch/): Available on Atlas (v6.0.11+) and self-managed MongoDB 8.2+. Max 4096 dimensions.
+- [Create a Vector Search Index](https://www.mongodb.com/docs/atlas/atlas-vector-search/create-index/): Required before running `$vectorSearch` queries.
+- [RAG with MongoDB Vector Search](https://www.mongodb.com/docs/atlas/atlas-vector-search/rag/): Retrieval-augmented generation — ingest documents, create embeddings, store in MongoDB, retrieve with `$vectorSearch`, pass to LLM.
+- [Build AI Agents with MongoDB](https://www.mongodb.com/docs/atlas/atlas-vector-search/ai-agents/): Agentic RAG, short- and long-term agent memory, tool definitions using MongoDB search features.
+- [Atlas Search (full-text)](https://www.mongodb.com/docs/atlas/atlas-search/): Lucene-based full-text search. Combine with `$vectorSearch` for hybrid search.
+- [AI Integrations Index](https://www.mongodb.com/docs/atlas/ai-integrations/): Framework integrations (LangChain, LlamaIndex, LangGraph, CrewAI, Haystack, Spring AI, Semantic Kernel, LangChain4j) and enterprise platforms.
+
+---
+
+## MCP Server
+
+See `/mcp-server.md
+
+- [MCP Server Docs Home](https://www.mongodb.com/docs/mcp-server/): Official MongoDB MCP server — connects any MongoDB deployment to MCP-compatible AI clients (Claude, GitHub Copilot, Cursor, Windsurf).
+- [MCP Server Overview](https://www.mongodb.com/docs/mcp-server/overview/): Architecture, key concepts, and use cases.
+- [Get Started with MCP Server](https://www.mongodb.com/docs/mcp-server/get-started/): Installation via `npx`, JSON configuration, connecting to Atlas or self-managed.
+- [MCP Server Tools Reference](https://www.mongodb.com/docs/mcp-server/supported-tools/): Full list of tools exposed to MCP clients (CRUD, aggregation, index management, Atlas cluster management, Performance Advisor).
+- [MCP Server Security Best Practices](https://www.mongodb.com/docs/mcp-server/security-best-practices/): Local vs. remote deployment, authentication requirements, network isolation.
+- [Remote MCP Server](https://www.mongodb.com/docs/mcp-server/configuration/standalone-service/): Streamable HTTP transport for multi-user/multi-agent deployments.
+- [MCP Server GitHub](https://github.com/mongodb-js/mongodb-mcp-server): Source code and issue tracker.
+
+---
+
+## Authentication
+
+- [Atlas Authentication Guidance](https://www.mongodb.com/docs/atlas/architecture/current/auth/authentication/): Covers SCRAM (dev/test), X.509/mTLS (staging/prod), AWS IAM, Workload Identity Federation (OIDC), and service accounts.
+- [Configure Database Users](https://www.mongodb.com/docs/atlas/security-add-mongodb-users/): Add users with SCRAM, X.509, or AWS IAM auth methods.
+- [Connection String Formats](https://www.mongodb.com/docs/manual/reference/connection-string/): SRV (`mongodb+srv://`) vs standard (`mongodb://`) format, all options.
+- [Network Access / IP Allowlisting](https://www.mongodb.com/docs/atlas/security/ip-access-list/): Required for Atlas — allowlist your app server's IP or use VPC peering.
+
+---
+
+## Sub-files
+
+These sub-files contain focused references for specific workloads:
+
+- [ai.md](ai.md): Full AI integration reference — Vector Search, RAG, agentic patterns, framework integrations (LangChain, LlamaIndex, LangGraph, CrewAI, Haystack, Spring AI), embedding models.
+- [mcp-server.md](mcp-server.md): Complete MCP Server reference — installation, configuration, tools, security, local vs. remote deployment, agent skills.
+- [drivers.md](drivers.md): Driver installation snippets, connection patterns, CRUD examples, and aggregation examples for each official language driver.
+- [data-modeling.md](data-modeling.md): Document model concepts, embedding vs. referencing, schema design patterns, schema validation.
+- [indexes.md](indexes.md): Index types, creation, management, and query optimization guidance.
+- [atlas-search.md](atlas-search.md): Atlas Search (full-text) and Atlas Vector Search index configuration, query syntax, and hybrid search patterns.
+- [security.md](security.md): Authentication mechanisms, network isolation, encryption at rest/in transit, RBAC, field-level encryption, auditing.
+
+---
+
+## Optional Resources
+
+- [Pricing](https://www.mongodb.com/pricing): Atlas cluster tiers (Free, Flex, M10+), feature comparison.
+- [Register / Free Atlas Account](https://www.mongodb.com/cloud/atlas/register): Free forever, no credit card required.
+- [Developer Center](https://www.mongodb.com/developer/): Tutorials, how-to guides, and code examples.
+- [MongoDB University (free courses)](https://learn.mongodb.com/): Self-paced learning paths including MongoDB Basics, Node.js, Python, and AI applications.
+- [GitHub: mongodb-developer](https://github.com/mongodb-developer): Official sample applications and quickstarts.
+- [GenAI Showcase (notebooks)](https://github.com/mongodb-developer/GenAI-Showcase): Python notebooks for RAG, agentic RAG, chunking strategies, and vector search patterns.
+- [Community Forums](https://www.mongodb.com/community/forums/): Stack Overflow tag: `mongodb`.
+- [Support](https://www.mongodb.com/services/support): For Atlas and Enterprise customers.
+- [Contact](https://www.mongodb.com/company/contact): Sales and technical inquiries.

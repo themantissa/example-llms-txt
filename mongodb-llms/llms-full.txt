@@ -1,0 +1,441 @@
+# MongoDB — Full Reference for LLMs
+
+> This file is a single-pass, comprehensive reference for MongoDB intended for LLMs and AI coding agents. It consolidates the content of llms.txt and all sub-files (ai.md, mcp-server.md, drivers.md, data-modeling.md, indexes.md, atlas-search.md, security.md) into one document. For link-only navigation, see llms.txt. For deep per-topic reference with code examples, fetch the individual sub-files.
+
+---
+
+## About MongoDB
+
+MongoDB is the leading modern, general-purpose document database platform, used by over 46,000 customers worldwide. It stores data as flexible BSON documents (JSON-like objects), supports rich querying via MongoDB Query Language (MQL), and is purpose-built for AI-ready applications at any scale. MongoDB, Inc. is headquartered in New York and trades on NASDAQ as MDB.
+
+**mongodb.com** covers product documentation, developer tutorials, MongoDB University (free courses), community forums, and company information.
+
+### Product family
+
+MongoDB Atlas is the fully managed cloud service, running on AWS, Azure, and GCP. It is the recommended deployment for most use cases and includes a free forever tier (no credit card required). Atlas bundles Vector Search, full-text Search, Stream Processing, Charts, Data Federation, and App Services alongside the core database.
+
+MongoDB Community Edition is the free, open-source, self-managed version. MongoDB Enterprise Advanced is the self-managed option with enterprise security, advanced monitoring, and support SLAs.
+
+Additional tooling: MongoDB Compass (GUI), Atlas CLI (command-line cluster management), VS Code Extension, and the MongoDB MCP Server (AI agent integration).
+
+---
+
+## Core Concepts Every Agent Must Know
+
+### The document model
+MongoDB stores data as BSON documents — JSON-like objects with typed fields. Documents live inside collections; collections live inside databases. A single MongoDB deployment can host many databases.
+
+Unlike relational databases, MongoDB has no required schema by default. Documents in the same collection can have different fields. This is intentional — model your data for how your application reads and writes it, not for normalization. Schema validation can be added optionally using JSON Schema.
+
+Every document has an `_id` field (auto-generated as a 12-byte `ObjectId` if omitted) that is unique within the collection. Maximum document size is 16 MB.
+
+### MongoDB Query Language (MQL)
+MQL is NOT SQL. Do not translate SQL patterns directly. Key differences:
+- Queries are expressed as JSON/BSON objects, not strings.
+- `find()` returns a cursor of documents matching a filter.
+- Updates use operators like `$set`, `$inc`, `$push` — they do not replace documents by default.
+- Joins are done via the `$lookup` aggregation stage, not JOIN clauses — and should be used sparingly (prefer embedding related data).
+- The aggregation pipeline is the primary tool for complex data transformations: documents flow through ordered stages (`$match`, `$group`, `$project`, `$sort`, `$lookup`, `$unwind`, `$limit`, `$addFields`, etc.).
+
+### Atlas vs. self-managed
+Use Atlas unless you have a specific reason to self-manage. Atlas handles replication, backups, patching, and monitoring. Atlas is required for Vector Search, Atlas Search, and Stream Processing. Self-managed deployments support the core database features including MQL, indexes, transactions, and change streams.
+
+### Connection string
+SRV format (Atlas and most deployments): `mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<dbname>?retryWrites=true&w=majority`
+Standard format: `mongodb://<username>:<password>@<host>:<port>/<dbname>?authSource=admin`
+Default port: 27017. URI-encode username and password if they contain special characters.
+
+---
+
+## Drivers
+
+MongoDB provides official client libraries for all major languages. All drivers share the same CRUD and aggregation API shape. Install the driver, get a connection string, instantiate a `MongoClient` (one per application — it manages a connection pool internally, never create one per request).
+
+- **Node.js / TypeScript**: `npm install mongodb` — https://www.mongodb.com/docs/drivers/node/current/
+- **Python (PyMongo)**: `pip install pymongo` — https://www.mongodb.com/docs/drivers/pymongo/ — includes async API (AsyncMongoClient) as of PyMongo 4.9+. Motor is deprecated as of May 2025; migrate to PyMongo Async.
+- **Go**: `go get go.mongodb.org/mongo-driver/v2/mongo` — https://www.mongodb.com/docs/drivers/go/current/
+- **Java (Sync)**: Maven/Gradle, `mongodb-driver-sync` — https://www.mongodb.com/docs/drivers/java/sync/current/
+- **Java (Reactive Streams)**: Async Java driver — https://www.mongodb.com/docs/languages/java/reactive-streams-driver/current/
+- **C# / .NET**: `dotnet add package MongoDB.Driver` — https://www.mongodb.com/docs/drivers/csharp/current/
+- **PHP**: `composer require mongodb/mongodb` — https://www.mongodb.com/docs/drivers/php-drivers/
+- **Ruby**: `gem install mongo` — https://www.mongodb.com/docs/ruby-driver/current/
+- **Rust**: `cargo add mongodb` — https://www.mongodb.com/docs/drivers/rust/current/
+- **Kotlin**: Coroutine-based — https://www.mongodb.com/docs/drivers/kotlin/coroutine/current/
+- **Scala**: Built on Reactive Streams — https://www.mongodb.com/docs/drivers/scala/
+- **ODMs/ORMs**: Mongoose (Node.js), Django MongoDB Backend (Python), MongoEngine (Python), Hibernate ORM extension (Java) — https://www.mongodb.com/docs/drivers/odm/
+
+### Core CRUD operations (Node.js syntax — same shape in all drivers)
+
+```js
+// Insert
+await coll.insertOne({ name: "Alice", age: 30 });
+await coll.insertMany([{ name: "Bob" }, { name: "Carol" }]);
+
+// Read
+const doc = await coll.findOne({ name: "Alice" });
+const docs = await coll.find({ age: { $gte: 18 } }).toArray();
+
+// Update (use $set — do not omit or you will replace the document)
+await coll.updateOne({ name: "Alice" }, { $set: { age: 31 } });
+await coll.updateMany({ status: "pending" }, { $set: { status: "active" } });
+
+// Delete
+await coll.deleteOne({ name: "Alice" });
+await coll.deleteMany({ status: "inactive" });
+
+// Aggregation pipeline
+const results = await coll.aggregate([
+  { $match: { age: { $gte: 18 } } },
+  { $group: { _id: "$city", count: { $sum: 1 } } },
+  { $sort: { count: -1 } }
+]).toArray();
+```
+
+### Transactions
+Multi-document ACID transactions are supported on replica sets (all Atlas clusters qualify) and sharded clusters. Single-document operations are atomic by default — good schema design usually eliminates the need for transactions. Use transactions when you need atomicity across multiple documents or collections.
+
+### Change Streams
+Watch for real-time changes to a collection, database, or entire deployment using `coll.watch()`. Requires a replica set or sharded cluster.
+
+- All Drivers Overview: https://www.mongodb.com/docs/drivers/
+- Get Started (all languages): https://www.mongodb.com/docs/get-started/
+- Driver compatibility tables: https://www.mongodb.com/docs/drivers/compatibility/
+
+---
+
+## Data Modeling
+
+The most important decision in MongoDB schema design is whether to **embed** related data in a single document or **reference** it in a separate collection.
+
+**Embed when**: the related data is always accessed together with the parent; the relationship is one-to-one or one-to-few; the embedded data changes infrequently; you want a single query to return everything.
+
+**Reference when**: the related data is frequently queried on its own; embedding would cause data to be duplicated across many documents that changes often; the relationship is many-to-many or one-to-very-many; embedding would push a document past 16 MB.
+
+Use `$lookup` to join referenced data in aggregation pipelines — but avoid it on hot read paths. If you're doing many lookups, reconsider your schema and embed instead.
+
+### Named schema design patterns
+MongoDB defines several reusable patterns: **Computed** (pre-calculate values at write time), **Bucket** (group time-series data into chunks), **Attribute** (store variable fields as key-value array), **Schema Versioning** (add a `schemaVersion` field to manage evolution), **Polymorphic** (discriminator field for mixed document types), **Outlier** (handle extreme cardinality), **Extended Reference** (embed a hot subset of a referenced document), **Archival** (move cold data to a separate collection).
+
+### Schema validation
+Optional JSON Schema (draft 4) validation can be added to any collection. Use `bsonType` instead of `type` for MongoDB-specific types (`objectId`, `date`, `int`, `long`, `decimal`). Validation runs on insert and update. `validationAction: "error"` rejects invalid documents; `"warn"` logs them.
+
+### BSON types agents should know
+`string`, `int` (Int32), `long` (Int64), `double` (64-bit float), `decimal` (Decimal128 — use for currency), `bool`, `date` (UTC datetime), `objectId`, `array`, `object` (embedded document), `binData`, `null`. Use `date` for application timestamps, not `timestamp` (internal MongoDB type).
+
+### Data modeling for AI
+Store vector embeddings as a BSON `double` array field directly on your documents alongside operational data. Max 4096 dimensions. Create a vector search index on the embedding field before running `$vectorSearch`. Model: `{ _id, text, embedding: [float, ...], metadata: { source, date, ... } }`.
+
+- Data Modeling Overview: https://www.mongodb.com/docs/manual/data-modeling/
+- Embedding vs. References: https://www.mongodb.com/docs/manual/data-modeling/concepts/embedding-vs-references/
+- Schema Design Patterns: https://www.mongodb.com/docs/manual/data-modeling/design-patterns/
+- Schema Validation: https://www.mongodb.com/docs/manual/core/schema-validation/
+
+---
+
+## Indexes
+
+MongoDB uses B-tree indexes. Every collection has a unique `_id` index that cannot be dropped. Indexes speed up reads but add write overhead — only create indexes your queries actually use. Per-collection limit: 64 indexes.
+
+### Index types
+
+**Single-field**: index on one field, ascending (1) or descending (-1). `db.coll.createIndex({ field: 1 })`
+
+**Compound**: index on multiple fields. Field order matters — follow the ESR guideline: Equality fields first, then Sort fields, then Range fields. Supports queries on any prefix of the indexed fields. Max 32 fields. `db.coll.createIndex({ status: 1, name: 1, age: 1 })`
+
+**Multikey**: automatically used when the indexed field contains an array. MongoDB creates index entries for each array element.
+
+**Unique**: rejects duplicate values. `db.coll.createIndex({ email: 1 }, { unique: true })`
+
+**Sparse**: only indexes documents that contain the field. `db.coll.createIndex({ field: 1 }, { sparse: true })`
+
+**TTL (Time-To-Live)**: automatically deletes documents after a time period. Only on `Date` fields. `db.coll.createIndex({ createdAt: 1 }, { expireAfterSeconds: 3600 })`
+
+**Wildcard**: indexes unknown or arbitrary fields. Use when field names vary across documents. Less performant than targeted indexes. `db.coll.createIndex({ "$**": 1 })` or `db.coll.createIndex({ "attributes.$**": 1 })`
+
+**Geospatial**: `2dsphere` for GeoJSON data (spherical queries), `2d` for legacy flat-plane coordinates. Required for `$near`, `$nearSphere`, `$geoNear`.
+
+**Hashed**: for hashed sharding. Does not support range queries. `db.coll.createIndex({ userId: "hashed" })`
+
+**Partial**: indexes only documents matching a filter expression. Smaller and more efficient than full indexes. `db.coll.createIndex({ email: 1 }, { partialFilterExpression: { status: "active" } })`
+
+**Text (self-managed, legacy)**: supports `$text` queries. Limited to one per collection. On Atlas, prefer Atlas Search (`$search`) instead.
+
+**Vector Search indexes**: distinct from regular indexes, created via the Atlas UI, CLI, or Administration API (not `createIndex()`). Used exclusively with `$vectorSearch`. See the Atlas Search and AI sections below.
+
+### Key operations
+- List indexes: `db.coll.getIndexes()`
+- Drop by name: `db.coll.dropIndex("name")`
+- Explain a query: `db.coll.find({...}).explain("executionStats")` — look for `IXSCAN` (good) vs `COLLSCAN` (full scan, no index used)
+- Covered query: all fields in predicate and projection are in the index — MongoDB satisfies the query from the index alone without fetching documents.
+
+- Indexes Overview: https://www.mongodb.com/docs/manual/indexes/
+- Index Types: https://www.mongodb.com/docs/manual/core/indexes/index-types/
+- ESR Guideline: https://www.mongodb.com/docs/manual/tutorial/equality-sort-range-rule/
+- Atlas Performance Advisor (auto index recommendations): https://www.mongodb.com/docs/atlas/performance-advisor/
+
+---
+
+## Atlas Search and Vector Search
+
+Two distinct search systems built into Atlas, both used as aggregation pipeline stages, both requiring a separately created search index.
+
+### Atlas Search (full-text, `$search`)
+Lucene-based full-text search. Eliminates the need for a separate search system. Available on Atlas M10+ clusters. Supports relevance scoring, text analyzers, autocomplete, faceting, synonyms, and rich query operators.
+
+Create an Atlas Search index (dynamic mapping indexes all fields automatically):
+```json
+{ "mappings": { "dynamic": true } }
+```
+
+Query using `$search` as the first pipeline stage:
+```js
+db.movies.aggregate([
+  { $search: { index: "default", text: { query: "time travel", path: "plot" } } },
+  { $limit: 10 },
+  { $project: { title: 1, score: { $meta: "searchScore" } } }
+])
+```
+
+Key operators (used inside `$search`): `text`, `phrase`, `autocomplete`, `range`, `near`, `compound` (boolean logic with `must`/`mustNot`/`should`/`filter`), `queryString`, `wildcard`, `regex`, `moreLikeThis`, `equals`, `exists`, `in`. The `compound` operator is the most important — use it to combine multiple conditions with boolean logic.
+
+Use `$searchMeta` instead of `$search` to return facet counts and result metadata rather than documents.
+
+Retrieve relevance score: `{ $project: { score: { $meta: "searchScore" } } }`
+
+- Atlas Search Overview: https://www.mongodb.com/docs/atlas/atlas-search/
+- Query Reference: https://www.mongodb.com/docs/atlas/atlas-search/query-ref/
+- Operators: https://www.mongodb.com/docs/atlas/atlas-search/operators-and-collectors/
+
+### Atlas Vector Search (`$vectorSearch`)
+Semantic/embedding-based search. Stores and queries dense vector embeddings using ANN (approximate) or ENN (exact) algorithms. Available on Atlas M10+ (MongoDB 6.0.11+) and self-managed MongoDB Enterprise/Community 8.2+.
+
+Embeddings are stored as BSON `double` arrays (max 4096 dimensions) on documents. Create a vector search index (not via `createIndex()`) specifying the field path, number of dimensions, and similarity metric (`cosine`, `euclidean`, or `dotProduct`). Fields to pre-filter on must also be declared in the index definition with `"type": "filter"`.
+
+Query using `$vectorSearch` as the first pipeline stage:
+```js
+db.articles.aggregate([
+  {
+    $vectorSearch: {
+      index: "vector_index",
+      path: "embedding",
+      queryVector: [/* your query embedding array */],
+      numCandidates: 100,   // must be >= limit; larger = better recall, slower
+      limit: 10,
+      filter: { category: { $eq: "technology" } }   // optional pre-filter
+    }
+  },
+  { $project: { text: 1, score: { $meta: "vectorSearchScore" } } }
+])
+```
+
+For ENN (exact search), set `exact: true` and omit `numCandidates`.
+
+Retrieve similarity score: `{ $meta: "vectorSearchScore" }`. Range: 0–1 for cosine/dotProduct; lower = more similar for euclidean.
+
+### Hybrid search
+Combine `$search` and `$vectorSearch` using `$unionWith` to merge results from both pipelines, then apply Reciprocal Rank Fusion (RRF) or weighted scoring to produce a unified ranked result set.
+
+- Vector Search Overview: https://www.mongodb.com/docs/atlas/atlas-vector-search/vector-search-overview/
+- $vectorSearch Reference: https://www.mongodb.com/docs/manual/reference/operator/aggregation/vectorsearch/
+- Create a Vector Search Index: https://www.mongodb.com/docs/atlas/atlas-vector-search/create-index/
+- Hybrid Search Tutorials: https://www.mongodb.com/docs/atlas/atlas-vector-search/tutorials/
+
+---
+
+## AI Integration
+
+MongoDB Atlas serves as a complete AI data platform: operational data store, vector database, full-text search engine, and agent memory store — all in one deployment.
+
+### Role summary
+- **Operational data**: standard collections, CRUD, aggregation
+- **Vector database**: Atlas Vector Search (`$vectorSearch`)
+- **Full-text search**: Atlas Search (`$search`)
+- **Agent short-term memory**: collections storing conversation history; LangGraph checkpointer
+- **Agent long-term memory**: collections with semantic retrieval via `$vectorSearch`
+- **RAG knowledge base**: chunked documents with embeddings + `$vectorSearch`
+- **Time-series data**: Atlas Time Series collections
+
+### RAG (Retrieval-Augmented Generation)
+Basic flow: chunk source documents → generate embeddings (using any embedding model) → store documents + embeddings in MongoDB → at query time, embed the user query → run `$vectorSearch` to retrieve the top-k most relevant chunks → pass retrieved chunks + query to the LLM → return response.
+
+Ingestion and retrieval code examples: see ai.md.
+
+Chunking strategies: fixed-size (simple baseline), recursive character splitting (preserves sentence/paragraph boundaries), semantic chunking (groups by meaning), parent-document retrieval (small chunks for retrieval, large chunks for LLM context), contextual retrieval (Anthropic's method: prepend per-chunk context using Claude before embedding).
+
+Production notes: use the same embedding model for ingestion and query (mismatched models produce incorrect results); set `numDimensions` exactly to match your model's output; start `numCandidates` at 10× your `limit`; M10+ required, M30+ recommended for production vector search workloads.
+
+- RAG Tutorial: https://www.mongodb.com/docs/atlas/atlas-vector-search/rag/
+
+### Embedding models
+MongoDB recommends Voyage AI (`voyage-3`, `voyage-3-lite`, `voyage-context-3`, `voyage-code-3`). Also works with OpenAI (`text-embedding-3-small` 1536 dims, `text-embedding-3-large` 3072 dims), Cohere (`embed-english-v3.0` 1024 dims), Google (`text-embedding-004`), AWS Bedrock, Azure OpenAI, and local Ollama models. Atlas can auto-generate embeddings via Voyage AI with no embedding code required (Automated Embedding feature).
+
+### AI framework integrations
+
+**LangChain (Python)**: `pip install langchain-mongodb`. Use `MongoDBAtlasVectorSearch` as a vector store or retriever.
+- Docs: https://www.mongodb.com/docs/atlas/ai-integrations/langchain/
+
+**LangChain (JS/TS)**: `npm install @langchain/mongodb`.
+- Docs: https://www.mongodb.com/docs/atlas/ai-integrations/langchain-js/
+
+**LangGraph (Python)**: `pip install langgraph-checkpoint-mongodb`. MongoDB checkpointer for stateful multi-turn agent conversations with per-thread persistence.
+- Agent tutorial: https://www.mongodb.com/docs/atlas/ai-integrations/langgraph/build-agents/
+
+**LangGraph (JS/TS)**: `npm install @langchain/langgraph-checkpoint-mongodb`.
+- Agent tutorial: https://www.mongodb.com/docs/atlas/ai-integrations/langgraph-js/build-agents/
+
+**LlamaIndex (Python)**: `pip install llama-index-vector-stores-mongodb`. Use `MongoDBAtlasVectorSearch` as a vector store with `VectorStoreIndex`.
+- Docs: https://www.mongodb.com/docs/atlas/ai-integrations/llamaindex/
+
+**CrewAI (Python)**: Native MongoDB Vector Search Tool available.
+- Docs: https://www.mongodb.com/docs/atlas/ai-integrations/crewai/
+
+**Haystack (Python)**: `pip install mongodb-haystack`. MongoDB Atlas Document Store.
+- Docs: https://www.mongodb.com/docs/atlas/ai-integrations/haystack/
+
+**Spring AI (Java)**: MongoDB Atlas VectorStore.
+- Docs: https://www.mongodb.com/docs/atlas/ai-integrations/spring-ai/
+
+**Semantic Kernel (C#)**: MongoDB Atlas memory store.
+- Docs: https://www.mongodb.com/docs/atlas/ai-integrations/semantic-kernel/
+
+**LangChain4j (Java)**: MongoDB Atlas vector store.
+- Docs: https://www.mongodb.com/docs/atlas/ai-integrations/langchain4j/
+
+AI Integrations Index: https://www.mongodb.com/docs/atlas/ai-integrations/
+
+### Agentic patterns
+
+**Single-agent RAG**: one agent, vector search tools for retrieval. Suitable for Q&A applications.
+
+**Multi-agent with shared MongoDB state**: multiple specialized agents; MongoDB stores shared state, conversation history, and retrieved context; LangGraph or similar framework orchestrates.
+
+**Self-correcting RAG**: agent grades retrieved document relevance and rewrites queries when results are poor. MongoDB checkpointer for persistence.
+- Reference: https://www.mongodb.com/docs/atlas/architecture/current/solutions-library/document-intelligence/
+
+**Long-term memory agent**: stores important interactions as embeddings; retrieves relevant past experiences semantically at query time.
+
+### Architecture reference (Solutions Library)
+- [Continuously Updating RAG](https://www.mongodb.com/docs/atlas/architecture/current/solutions-library/rag-applications/): Stream Processing + Vector Search for always-current embeddings.
+- [Context-Aware RAG for Technical Docs](https://www.mongodb.com/docs/atlas/architecture/current/solutions-library/rag-technical-documents/): Technical documentation as an intelligent retrieval system.
+- [Document Intelligence with Agentic AI](https://www.mongodb.com/docs/atlas/architecture/current/solutions-library/document-intelligence/): Self-correcting agentic RAG for document-heavy workloads.
+- [AI Agent Workflows for Claims Processing](https://www.mongodb.com/docs/atlas/architecture/current/solutions-library/insurance-agentic-claims/): Multi-step agentic workflow with MongoDB as state and knowledge store.
+- [Multi-Agent Predictive Maintenance](https://www.mongodb.com/docs/atlas/architecture/current/solutions-library/multi-agent-predictive-maintenance/): Multi-agent coordination with shared MongoDB state.
+- [Full Solutions Library](https://www.mongodb.com/docs/atlas/architecture/current/solutions-library/): All reference architectures by industry and use case.
+
+GenAI Showcase (runnable Python notebooks): https://github.com/mongodb-developer/GenAI-Showcase
+
+---
+
+## MongoDB MCP Server
+
+The MongoDB MCP Server is the official Model Context Protocol implementation connecting any MongoDB deployment to MCP-compatible AI clients, agents, and IDEs (Claude, GitHub Copilot, Cursor, Windsurf, and any MCP SDK-based agent).
+
+### What it exposes
+- **Data exploration**: list databases, collections, schemas, sample documents
+- **CRUD and aggregation**: query, insert, update, delete in natural language
+- **Index management**: create and manage regular and vector search indexes
+- **Atlas administration**: manage clusters, users, projects, network access (requires Atlas service account)
+- **Performance Advisor**: index recommendations from query patterns (Atlas only)
+- **Local cluster management**: create and delete local Atlas deployments
+- **Code generation**: provide schema context for accurate, hallucination-free code generation
+
+### Supported deployments
+MongoDB Atlas, MongoDB Atlas Local (via Atlas CLI), MongoDB Community Edition, MongoDB Enterprise Advanced.
+
+Local Atlas deployment setup for development (no cloud account needed):
+- Create a Local Atlas Deployment (Atlas CLI): https://www.mongodb.com/docs/atlas/cli/current/atlas-cli-deploy-local/
+- Create with Docker: https://www.mongodb.com/docs/atlas/cli/current/atlas-cli-deploy-docker/
+- Use Atlas Search/Vector Search locally: https://www.mongodb.com/docs/atlas/cli/current/atlas-cli-deploy-fts/
+
+### Installation
+Prerequisites: Node.js 18+, `npx`. Run `npx mongodb-mcp-server setup` to generate the config file for your AI client, or configure manually.
+
+Example config (Claude Desktop `claude_desktop_config.json`):
+```json
+{
+  "mcpServers": {
+    "mongodb": {
+      "command": "npx",
+      "args": ["-y", "mongodb-mcp-server"],
+      "env": {
+        "MDB_MCP_CONNECTION_STRING": "mongodb+srv://user:pass@cluster.mongodb.net/",
+        "MDB_MCP_READ_ONLY": "false"
+      }
+    }
+  }
+}
+```
+
+### Transport
+**STDIO** (default): AI client manages the process. Best for IDE and desktop integrations.
+**Streamable HTTP**: run as a standalone service for multi-user/multi-agent deployments. Requires you to add authentication and TLS in front — the MCP Server itself does not include inbound auth.
+
+### Key environment variables
+- `MDB_MCP_CONNECTION_STRING`: MongoDB connection string
+- `MDB_MCP_ATLAS_CLIENT_ID` / `MDB_MCP_ATLAS_CLIENT_SECRET`: Atlas service account credentials for Atlas management tools
+- `MDB_MCP_READ_ONLY`: set to `"true"` to disable write operations
+- `MDB_MCP_TELEMETRY`: set to `"disabled"` to opt out
+
+- MCP Server Docs: https://www.mongodb.com/docs/mcp-server/
+- Get Started: https://www.mongodb.com/docs/mcp-server/get-started/
+- Supported Tools: https://www.mongodb.com/docs/mcp-server/supported-tools/
+- Security Best Practices: https://www.mongodb.com/docs/mcp-server/security-best-practices/
+- GitHub: https://github.com/mongodb-js/mongodb-mcp-server
+
+---
+
+## Security
+
+MongoDB security uses multiple layers together. Use all of them in production.
+
+### Authentication mechanisms
+
+**SCRAM** (username/password, default): SCRAM-SHA-256. Acceptable for development; use stronger mechanisms in production.
+
+**X.509 / mTLS**: certificate-based mutual TLS. Recommended for production when OIDC is not available. Auth database is `$external`.
+
+**AWS IAM**: use IAM roles/users for apps on AWS (EC2, Lambda, ECS). Auth mechanism: `MONGODB-AWS`. Set `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` as environment variables or use EC2 instance profile.
+
+**Workload Identity Federation (OIDC)**: industry-standard OAuth2/OIDC with short-lived tokens. Recommended for production. Supports AWS, Azure, and GCP workload identities. Removes the need for long-lived credentials.
+
+**Service Accounts**: for programmatic access to the Atlas Administration API. Use OAuth2 short-lived access tokens. Preferred over API keys.
+
+- Auth examples (code for all mechanisms): https://www.mongodb.com/docs/atlas/architecture/current/auth/auth-examples/
+- Auth guidance: https://www.mongodb.com/docs/atlas/architecture/current/auth/authentication/
+- Configure database users: https://www.mongodb.com/docs/atlas/security-add-mongodb-users/
+
+### Network security
+Atlas requires an IP Access List — allowlist your application server's IP or use VPC Peering/Private Endpoint. For production, use VPC Peering (AWS/Azure/GCP) or Private Link (AWS PrivateLink, Azure Private Link, GCP Private Service Connect) rather than public internet connectivity.
+
+### Authorization (RBAC)
+Built-in roles: `atlasAdmin`, `readWriteAnyDatabase`, `readAnyDatabase`, `dbAdmin`, `readWrite` (on a specific db), `read` (on a specific db). Custom roles with collection-level granularity are also supported. Always apply least privilege — use `read` for read-only applications, never `atlasAdmin` in application connection strings.
+
+### Encryption
+**In transit**: All Atlas connections use TLS 1.2+ by default. No configuration needed.
+**At rest**: Atlas encrypts all data with AES-256 by default. Customer-managed keys (CMK) via AWS KMS, Azure Key Vault, or GCP KMS are available for stricter compliance requirements.
+**In use**: Two options — Client-Side Field Level Encryption (CSFLE) and Queryable Encryption. Both encrypt individual fields on the client before sending to the server; the server never sees plaintext. CSFLE supports deterministic encryption (queryable by exact match) and random encryption (non-queryable). Queryable Encryption supports equality and range queries on encrypted fields using a fast searchable encryption scheme; the server has zero knowledge of the data it processes. You cannot use CSFLE and Queryable Encryption on the same collection fields.
+
+- Atlas Security Overview: https://www.mongodb.com/docs/atlas/security/
+- Data Encryption Guidance: https://www.mongodb.com/docs/atlas/architecture/current/data-encryption/
+- Queryable Encryption: https://www.mongodb.com/docs/manual/core/queryable-encryption/
+- CSFLE: https://www.mongodb.com/docs/manual/core/csfle/
+
+---
+
+## Getting Started
+
+- Free Atlas account (no credit card): https://www.mongodb.com/cloud/atlas/register
+- Get Started guide (all languages): https://www.mongodb.com/docs/get-started/
+- Deploy a free cluster: https://www.mongodb.com/docs/atlas/tutorial/deploy-free-tier-cluster/
+- Atlas documentation home: https://www.mongodb.com/docs/atlas/
+- Server manual: https://www.mongodb.com/docs/manual/
+- Pricing: https://www.mongodb.com/pricing
+
+## Additional Resources
+
+- Developer Center (tutorials and guides): https://www.mongodb.com/developer/
+- MongoDB University (free courses): https://learn.mongodb.com/
+- Sample applications: https://github.com/mongodb-developer
+- GenAI Showcase (AI notebooks): https://github.com/mongodb-developer/GenAI-Showcase
+- Community Forums: https://www.mongodb.com/community/forums/
+- Support: https://www.mongodb.com/services/support
